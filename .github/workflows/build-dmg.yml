@@ -1,0 +1,30 @@
+name: Build macOS DMG
+
+on:
+  push:
+    tags:
+      - 'v*' # Uruchamia się po wypchnięciu taga, np. v1.0.0
+  workflow_dispatch: # Pozwala uruchomić ręcznie w zakładce Actions
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj środowisko (np. Node.js)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Zainstaluj zależności i zbuduj DMG
+        run: |
+          npm install
+          npm run build:mac # Komenda generująca .dmg (np. electron-builder)
+
+      - name: Zapisz plik .dmg jako artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg

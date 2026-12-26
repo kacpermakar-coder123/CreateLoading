@@ -1,30 +1,50 @@
-name: Build macOS DMG
+name: Build LoadingCreate DMG
 
 on:
   push:
-    tags:
-      - 'v*' # Uruchamia się po wypchnięciu taga, np. v1.0.0
-  workflow_dispatch: # Pozwala uruchomić ręcznie w zakładce Actions
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
-  build-mac:
+  build-macos:
     runs-on: macos-latest
     steps:
-      - name: Pobierz kod
+      - name: Pobierz pliki projektu
         uses: actions/checkout@v4
 
-      - name: Skonfiguruj środowisko (np. Node.js)
-        uses: actions/setup-node@v4
+      - name: Skonfiguruj Pythona
+        uses: actions/setup-python@v5
         with:
-          node-version: '20'
+          python-version: '3.11'
 
-      - name: Zainstaluj zależności i zbuduj DMG
+      - name: Zainstaluj biblioteki
         run: |
-          npm install
-          npm run build:mac # Komenda generująca .dmg (np. electron-builder)
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-      - name: Zapisz plik .dmg jako artefakt
+      - name: Konwertuj Ikona.ico na format .icns
+        run: |
+          python -c "from PIL import Image; img = Image.open('Ikona.ico'); img.save('Ikona.icns')"
+
+      - name: Zbuduj aplikację (.app) za pomocą PyInstaller
+        run: |
+          pyinstaller --noconfirm --windowed \
+            --name "LoadingCreate" \
+            --icon "Ikona.icns" \
+            --add-data "about_*.txt:." \
+            --add-data "license_*.txt:." \
+            LoadingCreate.py
+
+      - name: Spakuj do pliku .dmg
+        run: |
+          mkdir -p dmg_staging
+          cp -R "dist/LoadingCreate.app" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          hdiutil create -volname "LoadingCreate" -srcfolder dmg_staging -ov -format UDZO "LoadingCreate_v1.6.dmg"
+
+      - name: Udostępnij plik .dmg do pobrania
         uses: actions/upload-artifact@v4
         with:
-          name: macos-dmg
-          path: dist/*.dmg
+          name: LoadingCreate-macOS-DMG
+          path: LoadingCreate_v1.6.dmg
